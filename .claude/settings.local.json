@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -X POST http://localhost:3000/api/search -H \"Content-Type: application/json\" -d '{\"query\":\"3+ bedroom single family home under $500k in Minneapolis with a quiet street and updated kitchen\"}')",
+      "Bash(python3 -m json.tool)",
+      "Skill(run)",
+      "Skill(run:*)",
+      "Bash(curl -sf http://localhost:3000)",
+      "Bash(npx --yes playwright --version)"
+    ]
+  }
+}
