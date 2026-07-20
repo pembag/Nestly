@@ -28,7 +28,7 @@ export function FilterSummary({ parsed }: { parsed: ParsedFilters }) {
   for (const t of parsed.propertyTypes) chips.push(PROPERTY_TYPE_LABELS[t] ?? t);
   for (const n of parsed.neighborhoods) chips.push(n);
   for (const c of parsed.cities) chips.push(c);
-  for (const k of parsed.keywords) chips.push(`"${k}"`);
+  for (const k of parsed.keyPhrases) chips.push(`"${k}"`);
 
   if (chips.length === 0) return null;
 

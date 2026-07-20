@@ -1,48 +1,37 @@
 import { Listing } from "@prisma/client";
+import { embedText } from "@/lib/llm/embed";
 
-function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 2);
+function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
 }
 
 /**
- * Stand-in for real embedding-based semantic search: TF-IDF weighted keyword
- * overlap between the query's leftover descriptive terms and each listing's
- * description. Swap this module out for a vector similarity query once a
- * real embeddings provider is wired in — the rest of the search pipeline
- * (hard-filter first, then rank the candidate pool) stays the same.
+ * Ranks a hard-filtered candidate pool by semantic similarity between the
+ * query's qualitative phrases and each listing's precomputed description
+ * embedding. Falls back to recency when the query has no qualitative
+ * language to rank against.
  */
-export function rankByRelevance<T extends Listing>(listings: T[], keywords: string[]): (T & { relevanceScore: number })[] {
-  if (keywords.length === 0) {
+export async function rankByRelevance<T extends Listing>(listings: T[], keyPhrases: string[]): Promise<(T & { relevanceScore: number })[]> {
+  if (keyPhrases.length === 0) {
     return [...listings]
       .sort((a, b) => a.daysOnMarket - b.daysOnMarket)
       .map((listing) => ({ ...listing, relevanceScore: 0 }));
   }
 
-  const docTokens = listings.map((listing) => tokenize(listing.description));
-  const n = listings.length;
+  const queryEmbedding = await embedText(keyPhrases.join(", "));
 
-  const idf = new Map<string, number>();
-  for (const term of new Set(keywords)) {
-    const df = docTokens.filter((tokens) => tokens.includes(term)).length;
-    idf.set(term, Math.log((n + 1) / (df + 1)) + 1);
-  }
-
-  const scored = listings.map((listing, i) => {
-    const tokens = docTokens[i];
-    const total = tokens.length || 1;
-    let score = 0;
-    for (const term of keywords) {
-      const count = tokens.filter((t) => t === term).length;
-      if (count > 0) {
-        const tf = count / total;
-        score += tf * (idf.get(term) ?? 0);
-      }
-    }
-    return { ...listing, relevanceScore: score };
+  const scored = listings.map((listing) => {
+    const listingEmbedding = listing.embedding as number[] | null;
+    const relevanceScore = listingEmbedding ? cosineSimilarity(queryEmbedding, listingEmbedding) : 0;
+    return { ...listing, relevanceScore };
   });
 
   return scored.sort((a, b) => b.relevanceScore - a.relevanceScore);

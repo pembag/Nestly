@@ -34,6 +34,8 @@ model Listing {
   schoolDistrict String
   description    String
   daysOnMarket   Int
+  /** Precomputed OpenAI embedding of `description`, stored as a JSON float array. */
+  embedding      Json?
   createdAt      DateTime     @default(now())
 
   @@index([city])

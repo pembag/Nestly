@@ -8,10 +8,10 @@ export type ParsedFilters = {
   propertyTypes: PropertyType[];
   neighborhoods: string[];
   cities: string[];
-  keywords: string[];
+  keyPhrases: string[];
 };
 
-export type SearchResult = Listing & { relevanceScore: number };
+export type SearchResult = Omit<Listing, "embedding"> & { relevanceScore: number };
 
 export type SearchResponse = {
   parsed: ParsedFilters;

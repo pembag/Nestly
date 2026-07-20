@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "query is required" }, { status: 400 });
   }
 
-  const parsed = parseQuery(query);
+  const parsed = await parseQuery(query);
 
   const where: Prisma.ListingWhereInput = {};
   if (parsed.minPrice !== undefined || parsed.maxPrice !== undefined) {
@@ -34,8 +34,8 @@ export async function POST(req: NextRequest) {
   }
 
   const candidates = await prisma.listing.findMany({ where });
-  const ranked = rankByRelevance(candidates, parsed.keywords);
-  const results = ranked.slice(0, RESULT_COUNT);
+  const ranked = await rankByRelevance(candidates, parsed.keyPhrases);
+  const results = ranked.slice(0, RESULT_COUNT).map(({ embedding, ...rest }) => rest);
 
   return NextResponse.json({
     parsed: {
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       propertyTypes: parsed.propertyTypes,
       neighborhoods: parsed.neighborhoods,
       cities: parsed.cities,
-      keywords: parsed.keywords,
+      keyPhrases: parsed.keyPhrases,
     },
     totalMatches: candidates.length,
     results,

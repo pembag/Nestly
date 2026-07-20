@@ -1,5 +1,7 @@
-import { PrismaClient, PropertyType } from "@prisma/client";
+import "dotenv/config";
+import { PrismaClient, PropertyType, Prisma } from "@prisma/client";
 import { NEIGHBORHOODS, Neighborhood } from "../src/lib/data/neighborhoods";
+import { embedBatch } from "../src/lib/llm/embed";
 
 const prisma = new PrismaClient();
 
@@ -119,7 +121,7 @@ async function main() {
   await prisma.listing.deleteMany();
 
   console.log(`Generating ${TOTAL_LISTINGS} mock listings...`);
-  const listings = [];
+  const listings: Prisma.ListingCreateManyInput[] = [];
 
   for (let i = 0; i < TOTAL_LISTINGS; i++) {
     const neighborhood = pick(NEIGHBORHOODS);
@@ -154,6 +156,17 @@ async function main() {
       description: buildDescription(neighborhood, propertyType, beds, Number(baths.toFixed(1))),
       daysOnMarket: randInt(1, 150),
     });
+  }
+
+  console.log(`Computing embeddings for ${listings.length} listings...`);
+  const BATCH_SIZE = 100;
+  for (let i = 0; i < listings.length; i += BATCH_SIZE) {
+    const batch = listings.slice(i, i + BATCH_SIZE);
+    const vectors = await embedBatch(batch.map((l) => l.description));
+    batch.forEach((listing, idx) => {
+      listing.embedding = vectors[idx];
+    });
+    console.log(`Embedded ${Math.min(i + BATCH_SIZE, listings.length)}/${listings.length}`);
   }
 
   await prisma.listing.createMany({ data: listings });
