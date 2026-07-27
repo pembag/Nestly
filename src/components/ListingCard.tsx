@@ -11,11 +11,27 @@ function formatPrice(n: number): string {
   return `$${n.toLocaleString("en-US")}`;
 }
 
-export function ListingCard({ listing }: { listing: SearchResult }) {
+type ListingCardProps = {
+  listing: SearchResult;
+  isFavorited?: boolean;
+  onToggleFavorite?: (listingId: string) => void;
+};
+
+export function ListingCard({ listing, isFavorited = false, onToggleFavorite }: ListingCardProps) {
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800">
-      <div className="flex h-40 items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-900">
+      <div className="relative flex h-40 items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-900">
         <span className="text-sm">{PROPERTY_TYPE_LABELS[listing.propertyType] ?? listing.propertyType}</span>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            aria-label={isFavorited ? "Remove from favorites" : "Save to favorites"}
+            onClick={() => onToggleFavorite(listing.id)}
+            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-lg shadow hover:bg-white dark:bg-black/70 dark:hover:bg-black"
+          >
+            {isFavorited ? "♥" : "♡"}
+          </button>
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-baseline justify-between gap-2">

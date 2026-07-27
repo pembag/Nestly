@@ -7,7 +7,17 @@
       "Skill(run:*)",
       "Bash(curl -sf http://localhost:3000)",
       "Bash(npx --yes playwright --version)",
-      "Bash(curl -s -X POST http://localhost:3000/api/search -H \"Content-Type: application/json\" -d '{\"query\":\"a cozy home somewhere I can walk to coffee shops, not too far from downtown, budget around 400k\"}')"
+      "Bash(curl -s -X POST http://localhost:3000/api/search -H \"Content-Type: application/json\" -d '{\"query\":\"a cozy home somewhere I can walk to coffee shops, not too far from downtown, budget around 400k\"}')",
+      "Bash(mkdir -p /Users/pembagurung/Documents/Project/Nestly/src/app/api/auth/\\\\[...nextauth\\\\])",
+      "Bash(mkdir -p /Users/pembagurung/Documents/Project/Nestly/src/app/api/saved-searches/\\\\[id\\\\])",
+      "Bash(mkdir -p /Users/pembagurung/Documents/Project/Nestly/src/app/api/favorites/\\\\[listingId\\\\])",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/api/favorites)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" -X POST -H \"Content-Type: application/json\" -d '{\"query\":\"test\"}' http://localhost:3000/api/saved-searches)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} -> %{redirect_url}\\\\n\" http://localhost:3000/saved)",
+      "Bash(docker compose *)"
+    ],
+    "additionalDirectories": [
+      "/Users/pembagurung/Documents/Project/Nestly/src/app/api/auth"
     ]
   }
 }

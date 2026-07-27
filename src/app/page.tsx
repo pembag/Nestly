@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { FilterSummary } from "@/components/FilterSummary";
 import { ListingCard } from "@/components/ListingCard";
 import type { SearchResponse } from "@/lib/search/types";
@@ -11,16 +13,23 @@ const EXAMPLE_QUERIES = [
   "family friendly townhome in Edina with good schools between $400k and $600k",
 ];
 
-export default function Home() {
+function SearchPage() {
+  const { data: authSession, status: authStatus } = useSession();
+  const searchParams = useSearchParams();
+  const prevAuthStatusRef = useRef(authStatus);
+
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<SearchResponse | null>(null);
+  const [favoritedIds, setFavoritedIds] = useState<Set<string>>(new Set());
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   async function runSearch(q: string) {
     if (!q.trim()) return;
     setLoading(true);
     setError(null);
+    setSaveStatus("idle");
     try {
       const res = await fetch("/api/search", {
         method: "POST",
@@ -36,6 +45,71 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  }
+
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q) {
+      setQuery(q);
+      runSearch(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!authSession?.user) {
+      setFavoritedIds(new Set());
+      return;
+    }
+    fetch("/api/favorites")
+      .then((res) => (res.ok ? res.json() : { listingIds: [] }))
+      .then((json) => setFavoritedIds(new Set(json.listingIds ?? [])));
+  }, [authSession]);
+
+  useEffect(() => {
+    if (prevAuthStatusRef.current === "authenticated" && authStatus === "unauthenticated") {
+      setQuery("");
+      setData(null);
+      setError(null);
+    }
+    prevAuthStatusRef.current = authStatus;
+  }, [authStatus]);
+
+  async function toggleFavorite(listingId: string) {
+    if (!authSession?.user) {
+      window.location.href = "/login";
+      return;
+    }
+    const isFavorited = favoritedIds.has(listingId);
+    setFavoritedIds((prev) => {
+      const next = new Set(prev);
+      if (isFavorited) next.delete(listingId);
+      else next.add(listingId);
+      return next;
+    });
+    if (isFavorited) {
+      await fetch(`/api/favorites/${listingId}`, { method: "DELETE" });
+    } else {
+      await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId }),
+      });
+    }
+  }
+
+  async function saveSearch() {
+    if (!authSession?.user) {
+      window.location.href = "/login";
+      return;
+    }
+    setSaveStatus("saving");
+    await fetch("/api/saved-searches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    setSaveStatus("saved");
   }
 
   return (
@@ -92,7 +166,16 @@ export default function Home() {
 
         {data && (
           <div className="flex flex-col gap-6">
-            <FilterSummary parsed={data.parsed} />
+            <div className="flex items-center justify-between gap-4">
+              <FilterSummary parsed={data.parsed} />
+              <button
+                onClick={saveSearch}
+                disabled={saveStatus !== "idle"}
+                className="shrink-0 rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-900"
+              >
+                {saveStatus === "saved" ? "Saved ✓" : saveStatus === "saving" ? "Saving…" : "Save this search"}
+              </button>
+            </div>
             <p className="text-sm text-neutral-500">
               {data.totalMatches} match{data.totalMatches === 1 ? "" : "es"} found &middot; showing top {data.results.length}
             </p>
@@ -101,7 +184,12 @@ export default function Home() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {data.results.map((listing) => (
-                  <ListingCard key={listing.id} listing={listing} />
+                  <ListingCard
+                    key={listing.id}
+                    listing={listing}
+                    isFavorited={favoritedIds.has(listing.id)}
+                    onToggleFavorite={toggleFavorite}
+                  />
                 ))}
               </div>
             )}
@@ -109,5 +197,13 @@ export default function Home() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense>
+      <SearchPage />
+    </Suspense>
   );
 }
